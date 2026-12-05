@@ -2,9 +2,9 @@
 
 Group 2 · CUNEF Universidad · Gregorio Pedro Atares, Javier Martín San Antonio and Jaime Méndez Rodríguez de Tembleque
 
-This project prepares daily sales, store characteristics and German state assignments for the analysis of promotions and competition. The Bronze notebook loads each source into its own Delta table and checks that every source row is accounted for after storage.
+This project prepares daily sales, store characteristics and German state assignments for the analysis of promotions and competition. The Bronze notebook loads each source into its own Delta table and checks that every source row is accounted for after storage. The Silver notebook converts the Bronze fields to their business types, applies the quality rules and publishes three reusable Silver tables together with their quality evidence.
 
-[Project repository](https://github.com/jaimemendezrt27/etl-databricks-project) · [Bronze notebook](./Bronze_Ingestion_01_12_26.ipynb)
+[Project repository](REPOSITORY_URL) · [Bronze notebook](BRONZE_NOTEBOOK_URL) · [Silver notebook](SILVER_NOTEBOOK_URL)
 
 ## Source files
 
@@ -12,9 +12,18 @@ This project prepares daily sales, store characteristics and German state assign
 |---|---|---:|---|
 | `train.csv` | One store on one date | 1,017,209 | [Rossmann Store Sales data](https://www.kaggle.com/competitions/rossmann-store-sales/data) · [Competition rules](https://www.kaggle.com/competitions/rossmann-store-sales/rules) |
 | `store.csv` | One store and its attributes | 1,115 | Same Kaggle download and competition rules |
-| `store_states.csv` | One store and its state code | 1,115 | [Community mapping published by entron](https://github.com/entron/entity-embedding-rossmann/blob/master/store_states.csv). Credit the source. The project proposal specifies no separate licence for this file. |
+| `store_states.csv` | One store and its state code | 1,115 | [Community mapping published by entron](https://github.com/entron/entity-embedding-rossmann). Credit the source. The project proposal specifies no separate licence for this file. |
 
 Source links checked on 5 December 2026. Download and unpack the files before uploading them. The notebook reads the three CSVs from a Databricks volume and requires no Kaggle credentials at runtime.
+
+## Order of execution
+
+| Step | Notebook | Reads | Creates |
+|---|---|---|---|
+| 1 | Bronze notebook | The three CSVs in the volume | `train_bronze`, `store_bronze`, `store_states_bronze` |
+| 2 | Silver notebook | The three Bronze tables | `train_silver`, `store_silver`, `store_states_silver`, `rossmann_silver_quarantine`, `rossmann_silver_warnings`, `rossmann_silver_quality` |
+
+Silver must run after Bronze: it checks that the three Bronze tables belong to the same Bronze run before converting them.
 
 ## First run in Databricks
 
@@ -38,9 +47,39 @@ All three tables had `counts_match = true` and `traceability_ok = true`. All fiv
 
 Each execution performs a full overwrite of the three named destination tables. With the same inputs the row counts should stay the same, while the ingestion timestamp and run ID change. The original CSVs remain in the volume. To inspect the execution evidence, open the executed IPYNB and check the final three-row summary.
 
+## Silver run in Databricks
+
+1. Run the Bronze notebook first, so the three Bronze tables exist and belong to one Bronze run.
+2. Open the Silver notebook with the same compute. It uses PySpark, Delta and the Python standard library.
+3. Run the configuration cell. `catalog` takes the active catalog, and `input_schema` and `output_schema` both default to `etl_project`. The same cell defines the six output table names. The account needs read access to the Bronze tables and permission to create, replace and drop tables in the output schema.
+4. Run the notebook from top to bottom. The last cell prints `SILVER COMPLETE` with the Silver run ID once every check has passed. On subsequent runs, use **Run all**.
+
+## Silver outputs and validation
+
+The notebook profiles the Bronze fields (types, missing values, duplicate keys and code frequencies), converts each field to the type in its data dictionary and checks the sales calendar for missing store-days. It then applies 33 quality rules covering parser failures, keys, dates, domains, competition and Promo2 fields, and the links between sales, stores and states. A row that fails a blocking rule goes to quarantine; a warning keeps the row in Silver and records the reason. After writing, it reads the six Delta tables back by name, displays their schemas, row counts and five rows, and verifies keys and relationships.
+
+| Delta table | Stored rows in the verified run | One row represents |
+|---|---:|---|
+| `train_silver` | 1,017,209 | One store on one date |
+| `store_silver` | 1,115 | One store and its attributes |
+| `store_states_silver` | 1,115 | One store and its state code |
+| `rossmann_silver_quarantine` | 0 | One rejected input row |
+| `rossmann_silver_warnings` | 362 | One warning raised for one row |
+| `rossmann_silver_quality` | 33 | One quality rule for one source |
+
+Every Bronze row was accounted for as accepted or quarantined, and no row failed a blocking rule. Each key was unique, every sales record and state assignment matched an accepted store, and joining sales, stores and states preserved all 1,017,209 store-days. The coverage check found 33,121 missing store-days (180 stores without records from July to December 2014, and store 988 on 1 January 2013); Silver keeps these gaps and does not fill them.
+
+Each execution builds a complete snapshot from the Bronze tables. Output tables are created on the first run and overwritten on later runs after checking that their schema matches. Temporary decision tables are created for each run and dropped at the end. With the same Bronze inputs the row counts and rule results should stay the same, while the Silver run ID and processing timestamp change. To repeat the whole pipeline, run Bronze and then Silver. To inspect the execution evidence, open the executed IPYNB and check the balance table, the rule metrics and the before-and-after summary of missing values.
+
 ## Contributions to Bronze
 
 - Jaime Méndez Rodríguez de Tembleque implemented the source reads, initial count checks and Delta writes, and added checks on metadata, run IDs and parser-flagged records.
 - Javier Martín San Antonio brought the source and stored counts together in the final reconciliation table, integrated the verification changes and checked the executed results.
+
+## Contributions to Silver
+
+- Gregorio Pedro Atares: [describe contribution]
+- Javier Martín San Antonio: [describe contribution]
+- Jaime Méndez Rodríguez de Tembleque: [describe contribution]
 
 [Git history](https://github.com/jaimemendezrt27/etl-databricks-project/commits/javier/)
