@@ -12,7 +12,7 @@ This project prepares daily sales, store characteristics and German state assign
 |---|---|---:|---|
 | `train.csv` | One store on one date | 1,017,209 | [Rossmann Store Sales data](https://www.kaggle.com/competitions/rossmann-store-sales/data) · [Competition rules](https://www.kaggle.com/competitions/rossmann-store-sales/rules) |
 | `store.csv` | One store and its attributes | 1,115 | Same Kaggle download and competition rules |
-| `store_states.csv` | One store and its state code | 1,115 | [Community mapping published by entron](https://github.com/entron/entity-embedding-rossmann). Credit the source. The project proposal specifies no separate licence for this file. |
+| `store_states.csv` | One store and its state code | 1,115 | [Community mapping published by entron](https://github.com/entron/entity-embedding-rossmann). The project proposal specifies no separate licence for this file. |
 
 Source links checked on 5 December 2026. Download and unpack the files before uploading them. The notebook reads the three CSVs from a Databricks volume and requires no Kaggle credentials at runtime.
 
