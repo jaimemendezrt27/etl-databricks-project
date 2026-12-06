@@ -14,7 +14,7 @@ This project prepares daily sales, store characteristics and German state assign
 | `store.csv` | One store and its attributes | 1,115 | Same Kaggle download and competition rules |
 | `store_states.csv` | One store and its state code | 1,115 | [Community mapping published by entron](https://github.com/entron/entity-embedding-rossmann). The project proposal specifies no separate licence for this file. |
 
- Download and unpack the files before uploading them. The notebook reads the three CSVs from a Databricks volume and requires no Kaggle credentials at runtime.
+ Source links last checked on 6th December 2026. Download and unpack the files before uploading them. The notebook reads the three CSVs from a Databricks volume and requires no Kaggle credentials at runtime.
 
 ## Order of execution
 
