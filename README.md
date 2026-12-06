@@ -76,11 +76,11 @@ Each execution builds a complete snapshot from the Bronze tables. Output tables 
 
 - Jaime Méndez Rodríguez de Tembleque implemented the source reads, initial count checks and Delta writes, and added checks on metadata, run IDs and parser-flagged records.
 - Javier Martín San Antonio brought the source and stored counts together in the final reconciliation table, integrated the verification changes and checked the executed results.
-- Gregorio Pedro Atares added the rerun evidence with Delta history and the investigation of the saved tables without changes, which confirmed that Spark stores the empty PromoInterval values as NULL, and removed an unused dependency from the notebook environment.
+- Gregorio Pedro Atares added the rerun evidence with Delta history and the investigation of the saved tables without changes.
 
 ## Contributions to Silver
 
 - Gregorio Pedro Atares: checked the expected counts of the plan against the original CSV files and wrote the summary of the five Silver decisions (section 11).
-- Javier Martín San Antonio: [describe contribution]
-- Jaime Méndez Rodríguez de Tembleque: [describe contribution]
+- Javier Martín San Antonio: implemented most of the Silver notebook, including the type conversions, quality rules and verification of the saved tables.
+- Jaime Méndez Rodríguez de Tembleque: wrote the Technical Report V1 and reviewed the Silver notebook.
 
