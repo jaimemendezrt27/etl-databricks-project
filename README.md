@@ -80,7 +80,7 @@ Each execution builds a complete snapshot from the Bronze tables. Output tables 
 
 ## Contributions to Silver
 
-- Gregorio Pedro Atares: checked the expected counts of the plan against the original CSV files and wrote the summary of the five Silver decisions (section 11).
+- Gregorio Pedro Atares: checked the expected counts of the plan against the original CSV files, wrote the summary of the five Silver decisions (section 11) and added a read-only check of open days with zero sales as input for Part 2.
 - Javier Martín San Antonio: implemented most of the Silver notebook, including the type conversions, quality rules and verification of the saved tables.
 - Jaime Méndez Rodríguez de Tembleque: wrote the Technical Report V1 and reviewed the Silver notebook.
 
