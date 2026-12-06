@@ -46,7 +46,7 @@ The notebook reads source columns as strings, adds the source file, path, source
 
 All three tables had `counts_match = true` and `traceability_ok = true`. All five metadata fields were populated and all stored rows belonged to the current run.
 
-Each execution performs a full overwrite of the three named destination tables. With the same inputs the row counts should stay the same, while the ingestion timestamp and run ID change. The original CSVs remain in the volume. To inspect the execution evidence, open the executed IPYNB and check the final three-row summary.
+Each full run of the Bronze notebook generates a new run ID and ingestion timestamp and replaces the three Bronze tables. The original CSV files remain in the volume. In the “Checking row counts after a second overwrite” section, we repeat the write within the same run and verify that each table still contains the expected number of rows.
 
 ## Silver run in Databricks
 
@@ -57,7 +57,11 @@ Each execution performs a full overwrite of the three named destination tables. 
 
 ## Silver outputs and validation
 
-The notebook profiles the Bronze fields (types, missing values, duplicate keys and code frequencies), converts each field to the type in its data dictionary and checks the sales calendar for missing store-days. It then applies 33 quality rules covering parser failures, keys, dates, domains, competition and Promo2 fields, and the links between sales, stores and states. A row that fails a blocking rule goes to quarantine; a warning keeps the row in Silver and records the reason. After writing, it reads the six Delta tables back by name, displays their schemas, row counts and five rows, and verifies keys and relationships.
+The notebook profiles the Bronze data by checking field types, missing values, duplicate keys and code frequencies. It then converts the business fields to the types defined in the data dictionary and checks the sales calendar for missing store-days.
+
+The notebook applies 33 quality rules covering parser failures, keys, dates, valid codes, competition and Promo2 fields, and the links between sales, stores and regional assignments. A row is accepted into Silver if it passes every blocking rule. If it fails one or more blocking rules, it is written to quarantine once, with all the reasons for rejection. Each warning is recorded separately, whether the row is accepted or quarantined.
+
+After writing the six Delta tables, the notebook reads them back by name, displays their schemas and row counts, and previews up to five rows from each table. It also verifies that the keys in the three business tables are unique, that every sales record and regional assignment links to an accepted store, and that joining the tables preserves the number of store-days.
 
 | Delta table | Stored rows in the verified run | One row represents |
 |---|---:|---|
