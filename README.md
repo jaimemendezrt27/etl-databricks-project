@@ -4,7 +4,6 @@ Group 2 · CUNEF Universidad · Gregorio Pedro Atares, Javier Martín San Antoni
 
 This project prepares daily sales, store characteristics and German state assignments for the analysis of promotions and competition. The Bronze notebook loads each source into its own Delta table and checks that every source row is accounted for after storage. The Silver notebook converts the Bronze fields to their business types, applies the quality rules and publishes three reusable Silver tables together with their quality evidence.
 
-[Project repository](REPOSITORY_URL) · [Bronze notebook](BRONZE_NOTEBOOK_URL) · [Silver notebook](SILVER_NOTEBOOK_URL)
 
 ## Source files
 
@@ -82,4 +81,3 @@ Each execution builds a complete snapshot from the Bronze tables. Output tables 
 - Javier Martín San Antonio: [describe contribution]
 - Jaime Méndez Rodríguez de Tembleque: [describe contribution]
 
-[Git history](https://github.com/jaimemendezrt27/etl-databricks-project/commits/javier/)
