@@ -2,6 +2,8 @@
 
 Group 2 · CUNEF Universidad · Gregorio Pedro Atares, Javier Martín San Antonio and Jaime Méndez Rodríguez de Tembleque
 
+Repository: https://github.com/jaimemendezrt27/etl-databricks-project
+
 This project prepares daily sales, store characteristics and German state assignments for the analysis of promotions and competition. The Bronze notebook loads each source into its own Delta table and checks that every source row is accounted for after storage. The Silver notebook converts the Bronze fields to their business types, applies the quality rules and publishes three reusable Silver tables together with their quality evidence.
 
 
@@ -74,10 +76,11 @@ Each execution builds a complete snapshot from the Bronze tables. Output tables 
 
 - Jaime Méndez Rodríguez de Tembleque implemented the source reads, initial count checks and Delta writes, and added checks on metadata, run IDs and parser-flagged records.
 - Javier Martín San Antonio brought the source and stored counts together in the final reconciliation table, integrated the verification changes and checked the executed results.
+- Gregorio Pedro Atares added the rerun evidence with Delta history and the investigation of the saved tables without changes, which confirmed that Spark stores the empty PromoInterval values as NULL, and removed an unused dependency from the notebook environment.
 
 ## Contributions to Silver
 
-- Gregorio Pedro Atares: [describe contribution]
+- Gregorio Pedro Atares: checked the expected counts of the plan against the original CSV files and wrote the summary of the five Silver decisions (section 11).
 - Javier Martín San Antonio: [describe contribution]
 - Jaime Méndez Rodríguez de Tembleque: [describe contribution]
 
