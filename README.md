@@ -6,7 +6,26 @@ Gregorio Pedro Atares, Javier Martín San Antonio and Jaime Méndez Rodríguez d
 
 [GitHub repository](https://github.com/jaimemendezrt27/etl-databricks-project)
 
-The project describes weekday sales and customer activity by promotion status, store type, assortment and region. It also examines daily sales and sales per customer by competitor distance and before and after a reported opening. The reporting currency is left unspecified. The comparisons are descriptive.
+We follow 1,115 stores from 1 January 2013 to 31 July 2015. The analysis asks how sales and customer counts vary on promotion days and how sales per day and per customer vary with competition. All comparisons are descriptive. Amounts use the source units.
+
+## How to run the project
+
+Use Databricks with Python, PySpark, Spark SQL, Delta Lake and a Unity Catalog volume. The runtime must support `median`, `weekday`, Delta history and time travel. No extra Python packages are needed on compatible compute.
+
+Use one catalogue and one writer. You need permission to use the catalogue and schemas, read the source files and tables, create and modify project tables and drop the temporary Silver tables. Initial setup also requires schema and volume creation rights if they do not exist, plus write access to upload the files.
+
+| Order | Notebook and configuration | What the run does | Check before continuing |
+|---|---|---|---|
+| 1 | [Bronze](01_Bronze_Ingestion.ipynb) · cell 3 sets `TARGET_SCHEMA`, `SOURCE_DIR`, `TRAIN_TABLE`, `STORE_TABLE` and `STATES_TABLE`. | Read the CSV fields as text, attach file and run metadata and overwrite three Delta tables twice. | Cells 18–20 reconcile counts and show parser flags, traceability and the second write. |
+| 2 | [Silver](02_Silver_Rossmann.ipynb) · cell 2 sets `input_schema`, `output_schema`, `inputs` and `outputs`. | Convert types, check keys and domains, separate rejected records from warnings and verify the six stored outputs. | The final cell prints `SILVER COMPLETE` and the run ID. |
+| 3 | [Gold](03_Gold_Rossman.ipynb) · cell 3 sets `SCHEMA`, `ESQUEMA_GOLD` and the input and output table names. | Check all six Silver inputs, join the dimensions to daily sales, build three reports and independently recalculate them in SQL. | Cells 48–51 show the stored tables and differences. In a new schema, cell 63 prints `GOLD BASELINE COMPLETE`. |
+| 4 | Run **Gold only** again. | Compare the six previous and current Delta versions using `EXCEPT ALL` in both directions. | Check that cell 3 shows the same Silver versions on both runs. Cell 63 must show zero added and removed rows for every table and `GOLD COMPLETE`. |
+
+On first use, run Bronze cells 3–4, upload the three files to `/Volumes/<catalog>/etl_project/rossmann-store-sales/` and check the listing in cell 5. Then use **Run all** in the order above. If you change the volume, update the setup cell too. All schemas default to `etl_project`. For an incompatible Gold prototype, select a fresh, writable schema that already exists.
+
+**Execution evidence.** The full sequence passed locally with Python 3.12, PySpark 3.5.5 and Delta Lake 3.2.1. All three SQL comparisons and all six repeat comparisons returned zero differences. Gold also returned `GOLD COMPLETE` on the second Databricks run. Section 6 of the report shows the final cell. Git tracks notebook source. For submission, keep the executed notebooks with outputs, this README and the final PDF. In Databricks, export each IPython notebook with **Include outputs** before updating the Git folder.
+
+For a local check, provide a Delta-enabled session named `spark`, a DataFrame `display` function and a shared catalogue across notebooks. Set `ROSSMANN_CSV_DIR` to the input directory. Without `dbutils`, Bronze skips volume creation.
 
 ## Source manifest
 
@@ -18,72 +37,9 @@ The project describes weekday sales and customer activity by promotion status, s
 
 Source access was recorded on 6 December 2026. Use the original comma-separated files with headers. The archive, raw data and credentials are excluded from this repository.
 
-### Why these three files?
+We use `train.csv` for observed sales, customers, opening status and daily promotions. The competition's `test.csv` lacks the two outcomes. We join `store.csv` on `Store` for store type, assortment, competitor distance and reported opening month. Only the regional mapping supplies `State`. Keeping the quoted value `"HB,NI"` as one label avoids duplicating 22 stores.
 
-The two questions require observed sales and customer counts. Only `train.csv` provides both, together with the day, opening status and daily promotion flag. We exclude the competition file `test.csv` because its header has neither `Sales` nor `Customers`.
-
-- **BQ1 · Promotions.** We compare open weekdays with and without a daily promotion. The store profile adds `StoreType` and `Assortment`. The two Kaggle files have no regional label, so we add `State` from the community mapping. We keep `Promo2` for context. It describes a continuing programme and cannot identify the promotion status of a specific day.
-- **BQ2 · Competition.** The store profile provides distance in metres and the reported opening month and year. We can link these to daily sales and customer counts to compare sales per day and per customer. A missing opening date excludes a store from the opening comparison only. Its observed sales remain available for other questions.
-
-The two lookups each have one row per `Store`. Joining them to sales keeps all 1,017,209 unique `(Store, Date)` pairs. In the mapping, 22 stores have the quoted label `"HB,NI"`. Splitting it into two assignments would count those stores twice. We keep the label intact and make no separate geographic attribution for these stores.
-
-Silver finds 33,121 missing store-days. We leave them absent because the file gives no evidence that the store was closed. By contrast, the 172,817 observed closed days stay in the data. A coverage gap affecting 180 stores in the second half of 2014 can change the mix of stores across periods.
-
-## Environment and inputs
-
-Use a Databricks Python notebook with PySpark, Spark SQL, Delta Lake and a Unity Catalog volume. The code uses the Python standard library, Spark functions including median and weekday, Delta history and time travel. No additional Python installation is needed on compatible Databricks compute. The user needs catalogue and schema access, read access to the source volume and inputs, permission to create and modify project tables, and ownership or suitable permissions to drop the temporary Silver tables. Creating a schema or volume and uploading files also require the relevant privileges.
-
-1. Select the same active catalogue for all three notebooks. Bronze cell 3 defines TARGET_SCHEMA, SOURCE_DIR, filenames and output tables. The default source directory is `/Volumes/<catalog>/etl_project/rossmann-store-sales/`.
-2. On a new installation run Bronze cells 3 and 4, then upload the three files to the volume root. Keep the exact names above. Cell 5 lists the files. If using another volume, update the directory and the setup cell. Use a project-only destination.
-3. Set Silver input_schema and output_schema in cell 2. Gold cell 3 reads SCHEMA and writes ESQUEMA_GOLD. All default to etl_project. If a previous Gold prototype exists, set ESQUEMA_GOLD to a separate, existing writable schema before the initial build. Gold checks existing layouts before writing the corresponding tables.
-4. Work with one writer. Never point a destination at an unrelated table. Freeze the CSVs throughout the pipeline and keep Silver fixed between the two Gold runs. If an intentional source or metric revision changes expected values, review the control counts and use a new Gold schema for the next baseline.
-
-## Execution order and observed status
-
-| Order | Notebook | What to check | Observed result |
-|---|---|---|---|
-| 1 | 01_Bronze_Ingestion.ipynb | Run all. Three count reconciliations, metadata, parser flags and second overwrite. | Passed, zero parser flags |
-| 2 | 02_Silver_Rossmann.ipynb | Run all. One Bronze run, 33 rules, row balance, stored tables and final SILVER COMPLETE. | Passed, zero quarantined rows |
-| 3 | 03_Gold_Rossman.ipynb | Run all. Check the three business tables and the three quality outputs before building six Gold tables. | Passed, six stored outputs |
-| 4 | 03_Gold_Rossman.ipynb | Run all again without changing Silver. Verify GOLD COMPLETE and zero removed and added rows for every table. | Passed, identical contents |
-
-Execution evidence in this package was produced locally from the original CSVs with Python 3.12, PySpark 3.5.5 and Delta Lake 3.2.1. The notebook outputs identify the local catalogue and file paths. The recorded run used local compute. For a Databricks run, export the notebooks with outputs included. A Git folder can omit cell outputs.
-
-For an independent local run, start a Delta-enabled Spark session named spark and provide a notebook display function for Spark DataFrames. Set ROSSMANN_CSV_DIR to the local directory with the three CSV files. Without dbutils, Bronze uses the local directory and skips volume creation. Keep the same Spark catalogue across notebooks. The Databricks path uses dbutils automatically.
-
-## Storage and recovery
-
-### Why Delta preserves the Silver schema
-
-Bronze retains `StateHoliday` as a string so that the code `0` can coexist with `a`, `b` and `c`. Silver converts `Store` to an integer, `Date` to a date and `Sales` to a long integer. Delta records those types in the table schema. This lets us compare dates and sum sales without guessing their types each time.
-
-Silver section 9 serialises an actual row in memory as `1,2015-07-31,5263`. Both reads use the same CSV line.
-
-| Field | Stored in Delta | CSV read as text | CSV with an explicit schema |
-|---|---|---|---|
-| Store | INT | STRING | INT |
-| Date | DATE | STRING | DATE |
-| Sales | BIGINT | STRING | BIGINT |
-
-CSV exports would need a separate schema for each table, a shared date format and a convention for nulls. Every reader would have to apply them and decode lists of warnings and rejection reasons, for example from JSON. The notebook asserts that the typed CSV values match the original row. Delta also has a cost. Retaining transaction logs and older data files uses storage, and a reader needs Delta support to reconstruct the correct version.
-
-### If the fifth Silver write fails
-
-The three Bronze overwrites share one ingestion ID within a run. Silver checks that ID, stages the row decisions and checks all six destination schemas before writing. It publishes the sales, store and state tables first, followed by quarantine, warnings and rule results.
-
-Delta commits each table separately. If the warnings write fails before commit, the first four tables can already contain the new run. Warnings retain the previous version or are absent on the first load. The final quality table has not been refreshed. The notebook stops and identifies the completed writes.
-
-1. Withhold the entire Silver result from downstream analysis. Resolve the cause and keep the same verified Bronze inputs.
-2. Run Silver from the start to rebuild all six tables. Appending would duplicate store-days.
-3. Wait for `SILVER COMPLETE`. The notebook checks the stored types, counts, keys, joins, run IDs, processing time and rule version. It reconciles the empty quarantine by write status and row count. The temporary tables are removed after verification.
-
-### Isolated recovery test
-
-We tested the publication code locally on separate Delta tables with a small sample of business rows and the full quality results. We interrupted the run immediately before the warnings write. The three business tables advanced to version 1. The empty quarantine remained at version 0 after a successful overwrite. Warnings and quality still held the previous run.
-
-This is why we check write completion and row balance for an empty quarantine. A table with no rows has no row-level run ID, and an empty overwrite can leave its version unchanged. The downstream checks rejected the older quality results. Rebuilding the six tables together restored a consistent run.
-
-## Output tables
+## What the tables contain
 
 | Layer | Tables | Rows in the checked run |
 |---|---|---|
@@ -95,17 +51,35 @@ This is why we check write completion and row balance for an empty quarantine. A
 | Gold BQ2 | sales_by_competition_distance | 1,115 stores |
 | Gold BQ2 | sales_around_competitor_opening | 180 matched stores from 188 openings in the study period |
 
-Gold checks that the business tables, warnings and quality results share a run, reconciles the warning count and checks the empty quarantine before the first write. It also checks the six input versions at the end. The fact includes every observation, including closed days. Silver leaves 33,121 missing store-days absent. Gold flags 54 open zero-sales days. BQ1 uses 696,693 open weekdays with positive sales and a sensitivity analysis including the 48 weekday zeros. BQ2 uses 844,338 open positive-sales days including weekends. The month of a competitor opening is excluded from paired estimates. Percentage columns use 100 × (ratio − 1). Combine segments using totals and counts, never by averaging their percentages.
+The two lookups preserve all 1,017,209 unique store-days. We retain 172,817 recorded closures and leave 33,121 absent store-days unfilled. Almost all gaps affect 180 stores in the second half of 2014. Treating them as closures would invent observations.
 
-Cells 48–51 verify the six stored schemas, counts and keys and independently recompute the three reporting tables directly from Silver. Cells 53–60 give the business results. Cell 63 compares the current and previous Delta versions with EXCEPT ALL in both directions. The first run in an empty schema prints GOLD BASELINE COMPLETE. Discard partial results if a check fails. Diagnose the inputs, rerun the affected stage and all subsequent stages, then check the repeat comparison. Writes are atomic per table. Do not use partial output sets.
+### Results and limits
+
+- **Promotions.** We divide sales and customers by eligible store-days within each daily `Promo` group. Across 696,693 open weekdays with positive sales, average sales were 38.795% higher and customer counts 19.772% higher on promotion days. Including all 48 open weekdays with zero sales gives 38.799% and 19.776%. Gold cells 53–55 also compare store types, assortments, states and equally weighted store-weekdays.
+- **Competition.** We include weekends among the 844,338 open days with positive sales. Stores with a competitor under 1 km away had higher sales per day and lower sales per customer than stores 5 to under 20 km away. We exclude the opening month and calculate changes within each store. Across 180 matched stores, the median changes were −0.60% and +2.31% respectively. For the same 145 stores with complete windows, the sales-per-customer median changes from +2.22% using all available months to −0.69% using three months on each side. Gold cells 58–61 show why the time window matters.
+
+We pool totals before dividing for segment and distance comparisons. For the opening comparison each store has equal weight. Seasonality, location and promotion timing can influence these differences.
+
+## Loading, storage and recovery
+
+We use ELT because loading the source text before conversion lets us replay Silver rules. In ETL, those transformations would precede the target load. The star supports OLAP through historical comparisons across dates and stores. An OLTP system would record individual purchases, which these daily sources cannot reconstruct.
+
+The historical files are complete extracts. We refresh on demand with full overwrites. Appending the same files would duplicate observations. Freeze all inputs during a run. For a revised extract, review the reference counts and create a fresh Gold baseline.
+
+Delta preserves `Store` as INT, `Date` as DATE and `Sales` as BIGINT. A CSV round trip needs an explicit schema, date and null conventions and a way to encode arrays. Silver section 9 demonstrates both reads. Delta readers need compatible software, and retaining old versions costs storage.
+
+A commit covers one table. If the fifth Silver write fails before commit, the first four tables may be current while warnings and quality results remain old or absent. Stop downstream use, fix the cause and rerun Silver from the same verified Bronze inputs. Wait for all six checks before rebuilding Gold. An empty quarantine has no row-level run ID, so Silver checks write completion and row balance. The report documents an isolated recovery test.
 
 ## Silver data dictionary
 
-Silver section 1 defines the 21 source fields and one derived field. Section 6 checks the documented rule names and severities against the 33 controls. Section 9 checks the stored types. Appendix A of the report uses the same identifiers, and Appendix B gives the checked and failed counts.
+Silver section 1 and Appendix A define the 21 source fields and one derived field. Section 6 checks the rule identifiers and severities. Appendix B reports all 33 checks. A blocking failure sends a row to quarantine once with every reason. Warnings retain usable values. The 362 warning events concern 359 stores because three missing distances overlap with missing dates.
 
-A **blocking rule** sends the row to quarantine once with all its reasons. A **warning** records one event and preserves usable values. A dash means no field-specific rule at that severity. The blocking `parser` rule applies to every source row. Duplicate keys block every copy. Required values must be present. We trim strings and treat blanks as null before converting types.
+For example, `sales` requires `Sales` to be a non-negative integer within BIGINT range. Ten boundary tests cover zero, fractions, blanks and overflow. All 54 open days with zero sales remain in the fact table.
 
-For example, `sales` rejects a missing, non-integer, overflowing or negative amount. A zero is valid. The 54 open days with zero sales remain in Silver and are examined separately. Positive sales with zero customers would trigger a warning. Section 6 tests ten synthetic cases, including zero, a fraction, blank text, the upper limit of BIGINT and an overflow. All ten returned the expected decision and rule codes. They are excluded from the project tables and quality metrics.
+<details>
+<summary>Field types, allowed values, validation rules and audit fields</summary>
+
+We trim text and treat blanks as null. Required fields must be present. The blocking `parser` rule applies to every source row. Duplicate keys block all copies. A dash means no field-specific rule of that severity.
 
 ### `train_silver`
 
@@ -156,14 +130,13 @@ Promo2 details are expected only for participants. Incomplete details raise a wa
 | `silver_run_id`, `silver_processed_at`, `rule_version` | Generated ID, timestamp and version checked against the current run on every saved row. |
 | `warning_codes` | Array of warning identifiers on accepted rows, empty when none apply. Silver checks the array type and reconciles event counts with the quality table. |
 
-In this extract the 362 warning events concern 359 stores. Three missing distances overlap with missing dates. No row failed a blocking rule.
+</details>
 
 ## Changes since Part 1
 
-- The source assessment identifies the fields behind each question and explains how calendar gaps and the regional mapping affect comparisons.
-- Silver links field domains to named checks and verifies the stored types. It also demonstrates how to reconstruct a typed row from CSV and checks the six destination schemas up front.
-- Gold verifies the Silver quality results, builds the star and the three reporting tables, checks their contents independently in SQL and compares two complete builds.
-- The analysis measures the sensitivity to zero-sales days, calendar coverage and alternative opening windows. The report covers limitations, performance and AI use across both parts.
+- Linked the three sources to the business questions and the field domains to named quality rules. Added boundary tests, stored-type checks and a CSV comparison.
+- Added the Gold star and reporting tables, independent SQL checks and a second build to test repeatability.
+- Tested the sensitivity of the conclusions to zero sales, missing periods and opening windows. The final report covers the design, recovery test, limitations and AI use across both parts.
 
 ## Contributions and provenance
 
@@ -171,6 +144,4 @@ In this extract the 362 warning events concern 359 stores. Three missing distanc
 |---|---|---|
 | Jaime Méndez Rodríguez de Tembleque | Source reads, checks and Delta writes, V1 report and Silver review | Silver setup in Gold, key analysis, store and date dimensions and narrative revisions. See [PR 20](https://github.com/jaimemendezrt27/etl-databricks-project/pull/20), [PR 21](https://github.com/jaimemendezrt27/etl-databricks-project/pull/21) and [PR 23](https://github.com/jaimemendezrt27/etl-databricks-project/pull/23). |
 | Gregorio Pedro Atares | Bronze rerun checks, source cross-checks, Silver decisions and zero-sales diagnostic | Fact table, reporting tables for both questions and initial Gold documentation. See [PR 22](https://github.com/jaimemendezrt27/etl-databricks-project/pull/22). |
-| Javier Martín San Antonio | Bronze reconciliation, Silver conversions, quality checks and persisted verification | Source selection and field documentation, Silver publication checks, Gold validation, repeatability and sensitivity analysis, with AI assistance described in the report. |
-
-The Gold implementation combines the store and date dimensions with the fact and reporting work from [PR 22](https://github.com/jaimemendezrt27/etl-databricks-project/pull/22). The technical report records AI use across both parts.
+| Javier Martín San Antonio | Bronze reconciliation, Silver conversions, quality checks and persisted verification | Source selection and field documentation, Silver publication checks, Gold validation, repeatability and sensitivity analysis, with AI assistance described in the report. See [PR 24](https://github.com/jaimemendezrt27/etl-databricks-project/pull/24). |
